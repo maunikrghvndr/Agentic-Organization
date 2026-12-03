@@ -91,6 +91,7 @@ Agentic-Organization/
     PROJECT_MEMORY.template.md
     TASK_MEMORY.template.md
     REFERENCE.template.md
+    SETUP_RECORD.template.md
 
   Scripts/
     Lint-Library.ps1       static library lint: dead heading refs, role catalog, README vs disk, relics, LESSONS format, hidden text, size cap
@@ -98,7 +99,7 @@ Agentic-Organization/
     Sync-AgentsMd.ps1      copy/refresh AGENTS.md into every repo under a parent folder (warns past the library's size limit)
     pre-commit.gitleaks.sh plain git pre-commit secret gate (fails closed when gitleaks is absent); optional, no AI tool involved
     tests/
-      Lint-Library.Tests.ps1   positive controls for both lints: each error rule (E1-E7, R1-R10) fires on a planted violation; clean fixtures stay clean
+      Lint-Library.Tests.ps1   positive controls for both lints: each error rule (E1-E7, R1-R11) fires on a planted violation; clean fixtures stay clean
       release-audit/         fixtures for the release-audit validator tests
     validate-release-audit.mjs       checks a task file's Release Audit record (ledger vs findings vs verdict); Node, any OS
     validate-release-audit.test.mjs  its tests (node --test Scripts/validate-release-audit.test.mjs)

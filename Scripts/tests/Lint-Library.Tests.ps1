@@ -3,7 +3,7 @@
 # Positive controls for the two lints (plain PowerShell, no Pester, no dependency):
 #   .\Scripts\tests\Lint-Library.Tests.ps1        # exit 0 = every control fired, exit 1 = at least one did not
 #
-# For each ERROR rule of Lint-Library.ps1 (E1-E7) and Lint-RepoMemory.ps1 (R1-R10) a throwaway fixture with one
+# For each ERROR rule of Lint-Library.ps1 (E1-E7) and Lint-RepoMemory.ps1 (R1-R11) a throwaway fixture with one
 # planted violation asserts that the rule id appears in the lint output; one clean fixture per lint asserts that
 # no error is reported. A lint that has only been seen to pass has not been seen to work.
 # Warnings: only the ones changed on 2026-11-18 are covered (RW1, RW6, W4 threshold); the rest can wait.
@@ -124,6 +124,12 @@ function New-RepoFixture([string]$Name) {
     return $root
 }
 
+# A setup record page with its index line, so that only R11 can fire on it.
+function Add-SetupRecord([string]$Root, [string]$Body) {
+    Add-ToFixture $Root ".ai-memory/PROJECT_MEMORY.md" ("- ``wiki/setup-record.md`` - how things outside the code were set up`n")
+    Write-Fixture $Root ".ai-memory/wiki/setup-record.md" ("# Setup record`n`n## Identity for the API`n`n" + $Body)
+}
+
 Write-Host ""
 Write-Host "=== Lint-RepoMemory.ps1 positive controls ==="
 
@@ -141,7 +147,8 @@ $repoPlants = @(
     @{ Id = 'R7';  Plant = { param($root) Write-Fixture $root ".ai-memory/TASKS/task-a.md" ("# Task`n`n## Plan`n- [ ] T01 build it - Owns: src/a`n`n## Evidence`n- ``run-tests`` | unit | 0 | abc1234`n`n## Handoff`n- Next role: qa-engineer`n") } },
     @{ Id = 'R8';  Plant = { param($root) Add-ToFixture $root ".ai-memory/TASKS/task-a.md" ("- [ ] T02 a phase with no owner`n") } },
     @{ Id = 'R9';  Plant = { param($root) Add-ToFixture $root ".ai-memory/wiki/spec-feature.md" ("- ``AC-2`` the system validates uploads.`n") } },
-    @{ Id = 'R10'; Plant = { param($root) Write-Fixture $root ".ai-memory/TASKS/_archive/2026-01-01-old.md" ("# Old`n`n- [ ] T01 never finished - Owns: src/b`n") } }
+    @{ Id = 'R10'; Plant = { param($root) Write-Fixture $root ".ai-memory/TASKS/_archive/2026-01-01-old.md" ("# Old`n`n- [ ] T01 never finished - Owns: src/b`n") } },
+    @{ Id = 'R11'; Plant = { param($root) Add-SetupRecord $root ("1. ``tool create --id " + [Guid]::NewGuid().ToString() + "```n") } }
 )
 foreach ($plant in $repoPlants) {
     $root = New-RepoFixture ("repo-" + $plant.Id)
@@ -150,6 +157,25 @@ foreach ($plant in $repoPlants) {
     Assert-True "$($plant.Id) fires on its planted violation" (Test-RuleFired $r.Output $plant.Id) $r.Output
     Assert-True "$($plant.Id) fixture exits 1" ($r.ExitCode -eq 1) "exit code $($r.ExitCode)"
 }
+
+# R11 (2026-12-03): each value shape fires and the message never repeats the value; placeholders, a date,
+# a version number and the loopback address are not values. Values are built here, never typed.
+$plantedValues = @(
+    [Guid]::NewGuid().ToString(),
+    ('4' * 12),
+    ((10, 20, 30, 40) -join '.'),
+    ('someone' + '@' + 'example' + '.org')
+)
+foreach ($value in $plantedValues) {
+    $root = New-RepoFixture ("repo-R11-" + $plantedValues.IndexOf($value))
+    Add-SetupRecord $root ("1. ``tool create --name <identity-name> --target $value```n")
+    $r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
+    Assert-True "R11 fires on value shape $($plantedValues.IndexOf($value)) and does not repeat the value" ((Test-RuleFired $r.Output 'R11') -and (-not $r.Output.Contains($value))) $r.Output
+}
+$root = New-RepoFixture "repo-R11-clean"
+Add-SetupRecord $root ("- Done: 2026-12-03 by owner`n1. ``tool create --name <identity-name> --subscription <subscription-id>```n2. Open http://127.0.0.1:8080 (tool 2.61.0), allow 0.0.0.0/0`n")
+$r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
+Assert-True "R11 is silent on placeholders, a date, a version and the loopback address" (($r.ExitCode -eq 0) -and (-not (Test-RuleFired $r.Output 'R11'))) $r.Output
 
 # R2 from a wiki page (link source added 2026-11-18).
 $root = New-RepoFixture "repo-R2-wiki"
