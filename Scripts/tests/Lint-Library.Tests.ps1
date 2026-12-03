@@ -3,7 +3,7 @@
 # Positive controls for the two lints (plain PowerShell, no Pester, no dependency):
 #   .\Scripts\tests\Lint-Library.Tests.ps1        # exit 0 = every control fired, exit 1 = at least one did not
 #
-# For each ERROR rule of Lint-Library.ps1 (E1-E7) and Lint-RepoMemory.ps1 (R1-R10) a throwaway fixture with one
+# For each ERROR rule of Lint-Library.ps1 (E1-E7) and Lint-RepoMemory.ps1 (R1-R11) a throwaway fixture with one
 # planted violation asserts that the rule id appears in the lint output; one clean fixture per lint asserts that
 # no error is reported. A lint that has only been seen to pass has not been seen to work.
 # Warnings: only the ones changed on 2026-11-18 are covered (RW1, RW6, W4 threshold); the rest can wait.
@@ -124,6 +124,12 @@ function New-RepoFixture([string]$Name) {
     return $root
 }
 
+# A setup record page with its index line, so that only R11 can fire on it.
+function Add-SetupRecord([string]$Root, [string]$Body) {
+    Add-ToFixture $Root ".ai-memory/PROJECT_MEMORY.md" ("- ``wiki/setup-record.md`` - how things outside the code were set up`n")
+    Write-Fixture $Root ".ai-memory/wiki/setup-record.md" ("# Setup record`n`n## Identity for the API`n`n" + $Body)
+}
+
 Write-Host ""
 Write-Host "=== Lint-RepoMemory.ps1 positive controls ==="
 
@@ -141,7 +147,8 @@ $repoPlants = @(
     @{ Id = 'R7';  Plant = { param($root) Write-Fixture $root ".ai-memory/TASKS/task-a.md" ("# Task`n`n## Plan`n- [ ] T01 build it - Owns: src/a`n`n## Evidence`n- ``run-tests`` | unit | 0 | abc1234`n`n## Handoff`n- Next role: qa-engineer`n") } },
     @{ Id = 'R8';  Plant = { param($root) Add-ToFixture $root ".ai-memory/TASKS/task-a.md" ("- [ ] T02 a phase with no owner`n") } },
     @{ Id = 'R9';  Plant = { param($root) Add-ToFixture $root ".ai-memory/wiki/spec-feature.md" ("- ``AC-2`` the system validates uploads.`n") } },
-    @{ Id = 'R10'; Plant = { param($root) Write-Fixture $root ".ai-memory/TASKS/_archive/2026-01-01-old.md" ("# Old`n`n- [ ] T01 never finished - Owns: src/b`n") } }
+    @{ Id = 'R10'; Plant = { param($root) Write-Fixture $root ".ai-memory/TASKS/_archive/2026-01-01-old.md" ("# Old`n`n- [ ] T01 never finished - Owns: src/b`n") } },
+    @{ Id = 'R11'; Plant = { param($root) Add-SetupRecord $root ("1. ``tool create --id " + [Guid]::NewGuid().ToString() + "```n") } }
 )
 foreach ($plant in $repoPlants) {
     $root = New-RepoFixture ("repo-" + $plant.Id)
@@ -150,6 +157,48 @@ foreach ($plant in $repoPlants) {
     Assert-True "$($plant.Id) fires on its planted violation" (Test-RuleFired $r.Output $plant.Id) $r.Output
     Assert-True "$($plant.Id) fixture exits 1" ($r.ExitCode -eq 1) "exit code $($r.ExitCode)"
 }
+
+# R11 (2026-12-03): each value shape is reported with its file, line and shape, and no part of the value is
+# repeated; placeholders, a date, versions, the loopback address, a git remote and name=value lines with
+# placeholders are not values. Values are built here, never typed.
+$plants = @(
+    @{ Shape = 'a GUID';                    Value = [Guid]::NewGuid().ToString();                     Part = '' },
+    @{ Shape = 'a 12-digit account number'; Value = ('4' * 12);                                       Part = '' },
+    @{ Shape = 'a 12-digit account number'; Value = ((('4' * 4), ('5' * 4), ('6' * 4)) -join '-');    Part = ('5' * 4) },
+    @{ Shape = 'an IP address';             Value = ((10, 20, 30, 40) -join '.');                     Part = '' },
+    @{ Shape = 'an IP address';             Value = (((203, 0, 113, 7) -join '.') + '.');             Part = ((203, 0, 113, 7) -join '.') },
+    @{ Shape = 'an e-mail address';         Value = ('someone' + '@' + 'example' + '.org');           Part = 'someone' },
+    @{ Shape = 'a password inside a URL';   Value = ('postgresql://admin:' + 'pw1' + '@db');          Part = ('pw' + '1') },
+    @{ Shape = 'a password inside a URL';   Value = ('redis://:' + 'hunter2' + '@<host>:6379');       Part = ('hunter' + '2') },
+    @{ Shape = 'a password inside a URL';   Value = ('postgresql://admin:' + '$ecret9!x' + '@<host>/<db>'); Part = ('ecret' + '9') }
+)
+$tail = ' - write a <placeholder> and where the value is found, never the value'
+$allowed = @($plants | ForEach-Object { "R11 wiki/setup-record.md:5: looks like $($_.Shape)$tail" })
+$i = 0
+foreach ($plant in $plants) {
+    $root = New-RepoFixture ("repo-R11-" + $i)
+    Add-SetupRecord $root ("1. Run ``tool create --name <identity-name>`` against " + $plant.Value + "`n")
+    $r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
+    $r11 = @($r.Output -split "`n" | Where-Object { $_ -match '^\s+R11 ' } | ForEach-Object { $_.Trim() })
+    Assert-True "R11 names the file, line and shape of value $i ($($plant.Shape)) and prints nothing else" (($r11 -contains "R11 wiki/setup-record.md:5: looks like $($plant.Shape)$tail") -and (@($r11 | Where-Object { $allowed -notcontains $_ }).Count -eq 0) -and (-not $r.Output.Contains($plant.Value)) -and (-not ($plant.Part -and (($r11 -join "`n").Contains($plant.Part))))) $r.Output
+    $i++
+}
+$root = New-RepoFixture "repo-R11-clean"
+Add-SetupRecord $root (@(
+    '- Done: 2026-12-03 by owner; run id 20261203-1530',
+    '1. `tool create --name <identity-name> --subscription <subscription-id> --set adminPassword=<db-password> --tags Key=Name,Value=<name>`',
+    '2. Open http://127.0.0.1:8080 (tool 2.61.0, Version=4.0.0.0, version: "1.2.3.4", v1.2.3.4), allow 0.0.0.0/0, metadata at 169.254.169.254.',
+    '3. `git clone git@github.com:<org>/<repo>.git`, then https://<user>:<password>@<host>/db and https://x-access-token:$GITHUB_TOKEN@github.com/<org>/<repo>.git',
+    '4. Portal: App registrations -> Authentication; fields filled: ID tokens = checked; `$token = tool get-token --resource <api-uri>`',
+    '5. `ssh -T git@github.com`, ssh://git@github.com/<org>/<repo>.git, <project-number>-compute@developer.gserviceaccount.com, https://x-access-token:$env:GITHUB_TOKEN@github.com/<org>/<repo>.git'
+) -join "`n")
+$r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
+Assert-True "R11 is silent on placeholders, a date, versions, constant addresses, a git remote and name=value lines" (($r.ExitCode -eq 0) -and (-not (Test-RuleFired $r.Output 'R11'))) $r.Output
+$root = New-RepoFixture "repo-R11-name"
+Add-ToFixture $root ".ai-memory/PROJECT_MEMORY.md" ("- ``wiki/SETUP_RECORD-prod.md`` - production set-up`n")
+Write-Fixture $root ".ai-memory/wiki/SETUP_RECORD-prod.md" ("# Setup record`n`n1. ``tool create --id " + [Guid]::NewGuid().ToString() + "```n")
+$r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
+Assert-True "R11 also reads a setup record named in another case or with a suffix" (Test-RuleFired $r.Output 'R11') $r.Output
 
 # R2 from a wiki page (link source added 2026-11-18).
 $root = New-RepoFixture "repo-R2-wiki"
