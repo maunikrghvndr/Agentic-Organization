@@ -106,7 +106,7 @@ Every rule named in this file has its full text in `_shared/rules-detail.md` und
 - **C#:** explicit types by default. `var` only for simple primitive locals where the type is obvious. Never `var` for class instances, DTOs, entities, collections, or query/API/repository results.
 - **TypeScript:** no `any`. Explicit types for API responses, DTOs, domain objects, props, and state.
 - Add or update tests for behavior changes. Never claim tests passed if they were not run: every check is an Evidence row in the task file (command, scope, exit code, sha), and a changed behavior shows a test failing before and passing after, with no existing test modified to pass.
-- Update documentation/tracker files when behavior, configuration, architecture, security, or testing changes. **Setup record:** set-up outside the code (cloud, portal, CI): steps, never values, in `wiki/setup-record.md`.
+- Update documentation/tracker files when behavior, configuration, architecture, security, or testing changes. **Setup record:** the project's set-up outside the code (cloud, portal, CI): steps, never values, in `wiki/setup-record.md`.
 
 ## Boundaries
 

@@ -1,6 +1,6 @@
 # Setup record — how things outside the code were set up
 
-Steps only, never values. One entry per thing that was set up outside the committed files: a cloud resource, a portal setting, a CI/CD secret or variable, an account, a key, a local service the project needs. The role that did the set-up, or that told the owner how to do it, writes the entry in the same phase. Rule: role library `EngineeringTeam/_shared/rules-detail.md` → Setup record.
+Steps only, never values. Only what this project or repository uses: one entry per thing it needs that was set up outside the committed files (a cloud resource, a portal setting, a CI/CD secret or variable, an account, a key, a local service). Nothing else on the same account, organization or machine. The role that did the set-up, or that told the owner how to do it, writes the entry in the same phase. Rule: role library `EngineeringTeam/_shared/rules-detail.md` → Setup record.
 
 Never here: secrets; identifiers of this project's own resources (the names and ids of accounts, subscriptions, tenants and projects, resource names and ids, host names, IPs, URLs, user names, e-mail addresses), masked or not; command output; screenshots. Write a `<placeholder>` and say where the real value is found. Names that are the same for every customer of the provider are written as they are: a service, a permission, a built-in role (by its name, not its id), the label of a setting, a choice from the provider's fixed list (a tier, a size, a type, a region, on or off). A step nobody can state is written `not known`, never guessed.
 
