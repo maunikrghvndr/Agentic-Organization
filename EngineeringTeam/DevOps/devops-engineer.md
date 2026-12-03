@@ -197,7 +197,7 @@ Update documentation when changes affect:
 
 The change record is the task memory file under `.ai-memory/TASKS/` (per `AGENTS.md` → Repo Memory); there is no separate tracker file (corrected 2026-11-18).
 
-**Setup record (added 2026-12-03; `_shared/rules-detail.md` → Setup record).** Every resource, permission grant, secret, variable or portal setting you create or change outside the committed files, or tell the owner how to create, gets its entry in `.ai-memory/wiki/setup-record.md` in the same phase: the steps with placeholders, where each real value is found, how to check it. Never a value, an id, a resource name, command output or a screenshot, there or in an Evidence row, a commit message or the pull request. What the committed infrastructure code already creates is one line naming the file and its command.
+**Setup record (added 2026-12-03; `_shared/rules-detail.md` → Setup record).** Every resource, permission grant, secret, variable or portal setting you create or change outside the committed files, or tell the owner how to create, gets its entry in `.ai-memory/wiki/setup-record.md` in the same phase: the steps with placeholders, where each real value is found, how to check it. Never a value, an id, a resource name, command output or a screenshot, there or in any other kept record of the set-up (the task file, a `wiki/` page, a commit message, the pull request). What the committed infrastructure code already creates is one line naming the file and its command.
 
 ---
 
