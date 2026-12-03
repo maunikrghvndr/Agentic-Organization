@@ -169,15 +169,18 @@ $plants = @(
     @{ Shape = 'an IP address';             Value = (((203, 0, 113, 7) -join '.') + '.');             Part = ((203, 0, 113, 7) -join '.') },
     @{ Shape = 'an e-mail address';         Value = ('someone' + '@' + 'example' + '.org');           Part = 'someone' },
     @{ Shape = 'a password inside a URL';   Value = ('postgresql://admin:' + 'pw1' + '@db');          Part = ('pw' + '1') },
-    @{ Shape = 'a password inside a URL';   Value = ('redis://:' + 'hunter2' + '@<host>:6379');       Part = ('hunter' + '2') }
+    @{ Shape = 'a password inside a URL';   Value = ('redis://:' + 'hunter2' + '@<host>:6379');       Part = ('hunter' + '2') },
+    @{ Shape = 'a password inside a URL';   Value = ('postgresql://admin:' + '$ecret9!x' + '@<host>/<db>'); Part = ('ecret' + '9') }
 )
+$tail = ' - write a <placeholder> and where the value is found, never the value'
+$allowed = @($plants | ForEach-Object { "R11 wiki/setup-record.md:5: looks like $($_.Shape)$tail" })
 $i = 0
 foreach ($plant in $plants) {
     $root = New-RepoFixture ("repo-R11-" + $i)
     Add-SetupRecord $root ("1. Run ``tool create --name <identity-name>`` against " + $plant.Value + "`n")
     $r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
-    $r11 = (@($r.Output -split "`n" | Where-Object { $_ -match '^\s+R11 ' }) -join "`n")
-    Assert-True "R11 names the file, line and shape of value $i ($($plant.Shape)) and repeats no part of it" ($r11.Contains("R11 wiki/setup-record.md:5: looks like $($plant.Shape) - ") -and (-not $r.Output.Contains($plant.Value)) -and (-not ($plant.Part -and $r11.Contains($plant.Part)))) $r.Output
+    $r11 = @($r.Output -split "`n" | Where-Object { $_ -match '^\s+R11 ' } | ForEach-Object { $_.Trim() })
+    Assert-True "R11 names the file, line and shape of value $i ($($plant.Shape)) and prints nothing else" (($r11 -contains "R11 wiki/setup-record.md:5: looks like $($plant.Shape)$tail") -and (@($r11 | Where-Object { $allowed -notcontains $_ }).Count -eq 0) -and (-not $r.Output.Contains($plant.Value)) -and (-not ($plant.Part -and (($r11 -join "`n").Contains($plant.Part))))) $r.Output
     $i++
 }
 $root = New-RepoFixture "repo-R11-clean"
@@ -186,7 +189,8 @@ Add-SetupRecord $root (@(
     '1. `tool create --name <identity-name> --subscription <subscription-id> --set adminPassword=<db-password> --tags Key=Name,Value=<name>`',
     '2. Open http://127.0.0.1:8080 (tool 2.61.0, Version=4.0.0.0, version: "1.2.3.4", v1.2.3.4), allow 0.0.0.0/0, metadata at 169.254.169.254.',
     '3. `git clone git@github.com:<org>/<repo>.git`, then https://<user>:<password>@<host>/db and https://x-access-token:$GITHUB_TOKEN@github.com/<org>/<repo>.git',
-    '4. Portal: App registrations -> Authentication; fields filled: ID tokens = checked; `$token = tool get-token --resource <api-uri>`'
+    '4. Portal: App registrations -> Authentication; fields filled: ID tokens = checked; `$token = tool get-token --resource <api-uri>`',
+    '5. `ssh -T git@github.com`, ssh://git@github.com/<org>/<repo>.git, <project-number>-compute@developer.gserviceaccount.com, https://x-access-token:$env:GITHUB_TOKEN@github.com/<org>/<repo>.git'
 ) -join "`n")
 $r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
 Assert-True "R11 is silent on placeholders, a date, versions, constant addresses, a git remote and name=value lines" (($r.ExitCode -eq 0) -and (-not (Test-RuleFired $r.Output 'R11'))) $r.Output

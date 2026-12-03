@@ -131,8 +131,8 @@ if (Test-Path $wikiDir) {
         'a GUID'                    = '(?i)(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])'
         'a 12-digit account number' = '(?<![0-9])(?:[0-9]{12}|[0-9]{4}-[0-9]{4}-[0-9]{4})(?![0-9])'
         'an IP address'             = '(?<![0-9.])(?<!(?i:version\W{0,3}|\bv))(?!(?:127\.0\.0\.1|0\.0\.0\.0|169\.254\.169\.254)(?![0-9]|\.[0-9]))(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9]|\.[0-9])'
-        'an e-mail address'         = '(?<![A-Za-z0-9._%+$-])(?!git@[A-Za-z0-9.-]+:)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
-        'a password inside a URL'   = '://[^/\s:@]{0,100}:(?![<$])[^/@\s<]{1,200}@'
+        'an e-mail address'         = '(?<![A-Za-z0-9._%+$>-])(?<!\$env:)(?!git@)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+        'a password inside a URL'   = '://[^/\s:@]{0,100}:(?!<|\$(?:[{(]|(?:env:)?[A-Za-z_][A-Za-z0-9_]*@))[^/@\s<]{1,200}@'
     }
     foreach ($f in (Get-ChildItem $wikiDir -File | Where-Object { $_.Name -match '(?i)^setup[-_]record.*\.md$' })) {
         $n = 0
