@@ -165,7 +165,7 @@ Rules:
 Graphify turns a codebase into a queryable graph so the agent queries a map instead of grepping. Full procedure: `EngineeringTeam/_shared/graph.md` — read it before building a graph, when a command errors, or before ingesting documents.
 
 - **Graph check, the first lookup of every task:** before any grep or file search, check `.ai-memory/graphify-out/graph.json`, then `graphify-out/graph.json` at the repo root; use whichever exists and pass it explicitly (`--graph <path>`). State `Graph: <path>` or `Graph: none` before searching. With a graph, a grep or broad read before a graph query is a defect. If `graphify hook status` reports the hook installed, git maintains the graph — only query it, never build. A host's symbol navigation (not text search) may come first.
-- **Query before grepping:** `graphify query "..."`, `graphify path A B`, `graphify explain X` (`python -m graphify` / `py -m graphify` are fallback invocations). Grep or read broadly only when the graph is unavailable or a query returns nothing. Then, or when a query errors, say so once and continue; never investigate the tooling unless asked.
+- **Query before grepping:** `graphify query "..."`, `graphify path A B`, `graphify explain X` (`python -m graphify` / `py -m graphify` are fallback invocations). Grep or read broadly only when the graph is unavailable or a query errors or returns nothing; then say so once and continue; never investigate the tooling unless asked.
 - **No graph and no hook:** bootstrap once per `_shared/graph.md` — ask before installing; `GRAPHIFY_OUT=.ai-memory/graphify-out`; `--code-only` is local and free; documents need an LLM backend and the user's approval, never regulated material.
 ## Completion
 

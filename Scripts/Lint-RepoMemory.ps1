@@ -20,9 +20,11 @@
 #   R8  a Plan phase line ("- [ ] T01 ..." / "- [x] T01 ...") without an "Owns:" field
 #   R9  a spec "AC-n" line without SHALL
 #   R10 with -Archived: an archived task file with an unticked phase or a non-empty "Remaining:"
-#   R11 (2026-12-03) wiki/setup-record.md holds something shaped like a value: a GUID, a 12-digit account
-#       number, an IP address or an e-mail address (the file holds steps, never values). The message names
-#       the line and the shape, never the value. Not a secret scanner: that is the commit hook's job.
+#   R11 (2026-12-03) the setup record (wiki/setup-record*.md, any letter case, - or _) holds something shaped
+#       like a value: a GUID, a 12-digit account number (with or without dashes), an IP address, an e-mail
+#       address, or a password or key written in place (name=value, or user:password@ in a URL). The file
+#       holds steps, never values. The message names the line and the shape, never the value. It does not
+#       see host names, URLs or resource names, and it is not a secret scanner: that is the commit hook's job.
 # Warnings (exit 0):
 #   RW1 PROJECT_MEMORY.md over 100 lines with no wiki/ index lines
 #       (2026-11-18: counts index lines of the R1 shape, wiki/<page>.md; a bare mention of wiki/ no longer silences it)
@@ -123,19 +125,21 @@ foreach ($f in $allMd) {
 }
 
 # ---- R11: values in the setup record ---------------------------------------------------------------
-$setupRecordPath = Join-Path $wikiDir "setup-record.md"
-if (Test-Path $setupRecordPath) {
+if (Test-Path $wikiDir) {
     $valueShapes = [ordered]@{
-        'a GUID'                   = '(?i)(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])'
-        'a 12-digit account number' = '(?<![0-9])[0-9]{12}(?![0-9])'
-        'an IP address'            = '(?<![0-9.])(?!127\.0\.0\.1(?![0-9.])|0\.0\.0\.0(?![0-9.]))(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9.])'
-        'an e-mail address'        = '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+        'a GUID'                             = '(?i)(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])'
+        'a 12-digit account number'          = '(?<![0-9])(?:[0-9]{4}-?){2}[0-9]{4}(?![0-9])'
+        'an IP address'                      = '(?<![0-9.])(?<!(?i:version\W{0,2}|\bv))(?!127\.0\.0\.1(?![0-9.])|0\.0\.0\.0(?![0-9.]))(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9.])'
+        'an e-mail address'                  = '(?<![A-Za-z0-9._%+-])(?!git@)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+        'a password or key written in place' = '(?i)(?:password|pwd|secret|token|key)[A-Za-z0-9_]*\s*=\s*["''`]?(?![<\s$"''`]|$)|://[^/\s:@<]{1,100}:[^@\s<]{1,200}@'
     }
-    $n = 0
-    foreach ($line in ((Read-Utf8 $setupRecordPath) -split "`n")) {
-        $n++
-        foreach ($shape in $valueShapes.GetEnumerator()) {
-            if ($line -match $shape.Value) { $errors.Add("R11 wiki/setup-record.md:${n}: looks like $($shape.Key) - write a <placeholder> and where the value is found, never the value") }
+    foreach ($f in (Get-ChildItem $wikiDir -File | Where-Object { $_.Name -match '(?i)^setup[-_]record.*\.md$' })) {
+        $n = 0
+        foreach ($line in ((Read-Utf8 $f.FullName) -split "`n")) {
+            $n++
+            foreach ($shape in $valueShapes.GetEnumerator()) {
+                if ($line -match $shape.Value) { $errors.Add("R11 wiki/$($f.Name):${n}: looks like $($shape.Key) - write a <placeholder> and where the value is found, never the value") }
+            }
         }
     }
 }

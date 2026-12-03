@@ -159,12 +159,16 @@ foreach ($plant in $repoPlants) {
 }
 
 # R11 (2026-12-03): each value shape fires and the message never repeats the value; placeholders, a date,
-# a version number and the loopback address are not values. Values are built here, never typed.
+# version numbers, the loopback address and a git remote are not values. Values are built here, never typed.
 $plantedValues = @(
     [Guid]::NewGuid().ToString(),
     ('4' * 12),
+    ((('4' * 4), ('5' * 4), ('6' * 4)) -join '-'),
     ((10, 20, 30, 40) -join '.'),
-    ('someone' + '@' + 'example' + '.org')
+    ('someone' + '@' + 'example' + '.org'),
+    ('adminPass' + 'word=' + 'hunter' + '2'),
+    ('API_KEY="' + 'abc' + '123"'),
+    ('postgresql://admin:' + 'pw1' + '@db')
 )
 foreach ($value in $plantedValues) {
     $root = New-RepoFixture ("repo-R11-" + $plantedValues.IndexOf($value))
@@ -173,9 +177,14 @@ foreach ($value in $plantedValues) {
     Assert-True "R11 fires on value shape $($plantedValues.IndexOf($value)) and does not repeat the value" ((Test-RuleFired $r.Output 'R11') -and (-not $r.Output.Contains($value))) $r.Output
 }
 $root = New-RepoFixture "repo-R11-clean"
-Add-SetupRecord $root ("- Done: 2026-12-03 by owner`n1. ``tool create --name <identity-name> --subscription <subscription-id>```n2. Open http://127.0.0.1:8080 (tool 2.61.0), allow 0.0.0.0/0`n")
+Add-SetupRecord $root ("- Done: 2026-12-03 by owner`n1. ``tool create --name <identity-name> --subscription <subscription-id> --set adminPassword=<db-password>```n2. Open http://127.0.0.1:8080 (tool 2.61.0, Version=4.0.0.0, v1.2.3.4), allow 0.0.0.0/0`n3. ``git clone git@github.com:<org>/<repo>.git``, PASSWORD=`"<db-password>`", key=`$KEY, https://<user>:<password>@<host>/db`n")
 $r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
-Assert-True "R11 is silent on placeholders, a date, a version and the loopback address" (($r.ExitCode -eq 0) -and (-not (Test-RuleFired $r.Output 'R11'))) $r.Output
+Assert-True "R11 is silent on placeholders, a date, versions, the loopback address and a git remote" (($r.ExitCode -eq 0) -and (-not (Test-RuleFired $r.Output 'R11'))) $r.Output
+$root = New-RepoFixture "repo-R11-name"
+Add-ToFixture $root ".ai-memory/PROJECT_MEMORY.md" ("- ``wiki/SETUP_RECORD-prod.md`` - production set-up`n")
+Write-Fixture $root ".ai-memory/wiki/SETUP_RECORD-prod.md" ("# Setup record`n`n1. ``tool create --id " + [Guid]::NewGuid().ToString() + "```n")
+$r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
+Assert-True "R11 also reads a setup record named in another case or with a suffix" (Test-RuleFired $r.Output 'R11') $r.Output
 
 # R2 from a wiki page (link source added 2026-11-18).
 $root = New-RepoFixture "repo-R2-wiki"

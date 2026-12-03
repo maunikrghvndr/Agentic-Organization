@@ -2,9 +2,9 @@
 
 Steps only, never values. One entry per thing that was set up outside the committed files: a cloud resource, a portal setting, a CI/CD secret or variable, an account, a key, a local service the project needs. The role that did the set-up, or that told the owner how to do it, writes the entry in the same phase. Rule: role library `EngineeringTeam/_shared/rules-detail.md` → Setup record.
 
-Never here: secrets; identifiers of this project's own resources (ids, resource names, host names, IPs, URLs, user names, e-mail addresses), masked or not; command output; screenshots. Write a `<placeholder>` and say where the real value is found. Public names the provider defines (a service, a built-in role, the label of a setting) are written as they are. A step nobody can state is written `not known`, never guessed.
+Never here: secrets; identifiers of this project's own resources (ids, resource names, host names, IPs, URLs, user names, e-mail addresses), masked or not; command output; screenshots. Write a `<placeholder>` and say where the real value is found. Names that are the same for every customer of the provider are written as they are: a service, a built-in role (by its name, not its id), the label of a setting, a choice from the provider's list (a tier, a size, a type, a region, on or off). A step nobody can state is written `not known`, never guessed.
 
-This file is a record, not a script: a command here is run again only when the owner asks for it and confirms it.
+This file is a record, not a script: a command here, a step or a check, is run only when the owner asks, after the owner has seen it with its values filled in and confirmed it. The owner supplies the values.
 
 Two places set up differently (two clouds, two environments): repeat `Where` and `Steps` once per place, under the one entry.
 
@@ -16,7 +16,7 @@ Two places set up differently (two clouds, two environments): repeat `Where` and
 - Steps:
   1. <the command as it was run, every value a named placeholder>
   2. <or the click path: <page> → <section> → <button>; fields filled: <field label> = `<placeholder>`>
-- Values: `<placeholder>` → <where the real value is found: the name of a configuration key, pipeline variable or secret-store entry (`path:line`), or the portal page that shows it>
+- Values: `<placeholder>` → <where the real value is found: the name of a configuration key, pipeline variable or secret-store entry (`path:line`), or the portal click path that shows it, never a link>
 - Check: <the command or page that shows it works>
 - Status: <confirmed working YYYY-MM-DD | given to the owner, not confirmed | removed YYYY-MM-DD>
 - Changes: <YYYY-MM-DD — what changed — why>
