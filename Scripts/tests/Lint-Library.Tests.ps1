@@ -158,28 +158,38 @@ foreach ($plant in $repoPlants) {
     Assert-True "$($plant.Id) fixture exits 1" ($r.ExitCode -eq 1) "exit code $($r.ExitCode)"
 }
 
-# R11 (2026-12-03): each value shape fires and the message never repeats the value; placeholders, a date,
-# version numbers, the loopback address and a git remote are not values. Values are built here, never typed.
-$plantedValues = @(
-    [Guid]::NewGuid().ToString(),
-    ('4' * 12),
-    ((('4' * 4), ('5' * 4), ('6' * 4)) -join '-'),
-    ((10, 20, 30, 40) -join '.'),
-    ('someone' + '@' + 'example' + '.org'),
-    ('adminPass' + 'word=' + 'hunter' + '2'),
-    ('API_KEY="' + 'abc' + '123"'),
-    ('postgresql://admin:' + 'pw1' + '@db')
+# R11 (2026-12-03): each value shape is reported with its file, line and shape, and no part of the value is
+# repeated; placeholders, a date, versions, the loopback address, a git remote and name=value lines with
+# placeholders are not values. Values are built here, never typed.
+$plants = @(
+    @{ Shape = 'a GUID';                    Value = [Guid]::NewGuid().ToString();                     Part = '' },
+    @{ Shape = 'a 12-digit account number'; Value = ('4' * 12);                                       Part = '' },
+    @{ Shape = 'a 12-digit account number'; Value = ((('4' * 4), ('5' * 4), ('6' * 4)) -join '-');    Part = ('5' * 4) },
+    @{ Shape = 'an IP address';             Value = ((10, 20, 30, 40) -join '.');                     Part = '' },
+    @{ Shape = 'an IP address';             Value = (((203, 0, 113, 7) -join '.') + '.');             Part = ((203, 0, 113, 7) -join '.') },
+    @{ Shape = 'an e-mail address';         Value = ('someone' + '@' + 'example' + '.org');           Part = 'someone' },
+    @{ Shape = 'a password inside a URL';   Value = ('postgresql://admin:' + 'pw1' + '@db');          Part = ('pw' + '1') },
+    @{ Shape = 'a password inside a URL';   Value = ('redis://:' + 'hunter2' + '@<host>:6379');       Part = ('hunter' + '2') }
 )
-foreach ($value in $plantedValues) {
-    $root = New-RepoFixture ("repo-R11-" + $plantedValues.IndexOf($value))
-    Add-SetupRecord $root ("1. ``tool create --name <identity-name> --target $value```n")
+$i = 0
+foreach ($plant in $plants) {
+    $root = New-RepoFixture ("repo-R11-" + $i)
+    Add-SetupRecord $root ("1. Run ``tool create --name <identity-name>`` against " + $plant.Value + "`n")
     $r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
-    Assert-True "R11 fires on value shape $($plantedValues.IndexOf($value)) and does not repeat the value" ((Test-RuleFired $r.Output 'R11') -and (-not $r.Output.Contains($value))) $r.Output
+    $r11 = (@($r.Output -split "`n" | Where-Object { $_ -match '^\s+R11 ' }) -join "`n")
+    Assert-True "R11 names the file, line and shape of value $i ($($plant.Shape)) and repeats no part of it" ($r11.Contains("R11 wiki/setup-record.md:5: looks like $($plant.Shape) - ") -and (-not $r.Output.Contains($plant.Value)) -and (-not ($plant.Part -and $r11.Contains($plant.Part)))) $r.Output
+    $i++
 }
 $root = New-RepoFixture "repo-R11-clean"
-Add-SetupRecord $root ("- Done: 2026-12-03 by owner`n1. ``tool create --name <identity-name> --subscription <subscription-id> --set adminPassword=<db-password>```n2. Open http://127.0.0.1:8080 (tool 2.61.0, Version=4.0.0.0, v1.2.3.4), allow 0.0.0.0/0`n3. ``git clone git@github.com:<org>/<repo>.git``, PASSWORD=`"<db-password>`", key=`$KEY, https://<user>:<password>@<host>/db`n")
+Add-SetupRecord $root (@(
+    '- Done: 2026-12-03 by owner; run id 20261203-1530',
+    '1. `tool create --name <identity-name> --subscription <subscription-id> --set adminPassword=<db-password> --tags Key=Name,Value=<name>`',
+    '2. Open http://127.0.0.1:8080 (tool 2.61.0, Version=4.0.0.0, version: "1.2.3.4", v1.2.3.4), allow 0.0.0.0/0, metadata at 169.254.169.254.',
+    '3. `git clone git@github.com:<org>/<repo>.git`, then https://<user>:<password>@<host>/db and https://x-access-token:$GITHUB_TOKEN@github.com/<org>/<repo>.git',
+    '4. Portal: App registrations -> Authentication; fields filled: ID tokens = checked; `$token = tool get-token --resource <api-uri>`'
+) -join "`n")
 $r = Invoke-Lint $LintRepoMemory @('-RepoRoot', $root)
-Assert-True "R11 is silent on placeholders, a date, versions, the loopback address and a git remote" (($r.ExitCode -eq 0) -and (-not (Test-RuleFired $r.Output 'R11'))) $r.Output
+Assert-True "R11 is silent on placeholders, a date, versions, constant addresses, a git remote and name=value lines" (($r.ExitCode -eq 0) -and (-not (Test-RuleFired $r.Output 'R11'))) $r.Output
 $root = New-RepoFixture "repo-R11-name"
 Add-ToFixture $root ".ai-memory/PROJECT_MEMORY.md" ("- ``wiki/SETUP_RECORD-prod.md`` - production set-up`n")
 Write-Fixture $root ".ai-memory/wiki/SETUP_RECORD-prod.md" ("# Setup record`n`n1. ``tool create --id " + [Guid]::NewGuid().ToString() + "```n")
