@@ -77,7 +77,7 @@ Agentic-Organization/
     ML/                    ml-engineer, mlops-engineer, ml-reviewer
     AI/                    ai-engineer, prompt-engineer, rag-engineer, nlp-engineer, ai-reviewer
     Quality/               qa-engineer, debugger, security-engineer
-    _shared/               on-demand detail relocated verbatim from AGENTS.md: graph.md (graph procedure), memory.md (Repo Memory detail), rules-detail.md (long-form rules); plus work-loop.md (inner work loop habits, added 2026-11-18, read on demand)
+    _shared/               on-demand detail relocated verbatim from AGENTS.md: graph.md (graph procedure), memory.md (Repo Memory detail), rules-detail.md (long-form rules); plus work-loop.md (inner work loop habits, added 2026-11-18, read on demand); model-pairs.md (how a model pair is chosen, read on demand)
 
   Evals/
     routing-cases.md       one-line tickets with the expected role (incl. near-misses and the negative trivial case) + hierarchy cases; results go in EVALS.md
