@@ -6,9 +6,9 @@ This file and the record are the only two files in the library that say which mo
 
 ## The seats
 
-- **Lead:** the strong model. Normally the model the session was started on; a session started on a cheaper model follows Model and effort. It plans, designs, reviews, tests, debugs and writes each brief. Its effort level is the user's setting. A row may name two leads, the stronger one first: the cheaper one is enough for an ordinary task, the stronger one is for a hard task (Model and effort → The pair follows the task).
+- **Lead:** the strong model: the strongest current model on offer from the company that makes the model the session was started on (the check, step 2). It plans, designs, reviews, tests, debugs and writes each brief. Its effort level is the user's setting. A row may name two leads, the stronger one first: the cheaper one is enough for an ordinary task, the stronger one is for a hard task (Model and effort → The pair follows the task). A session started below every lead follows Model and effort.
 - **Worker:** builds a `Model: cheaper ok` phase from a finished brief, in its own context.
-- **Search:** finds files and answers "where is X". It never edits. It is the smallest current model of the lead's provider, passed as the model when the search agent is started, or set in its own definition where the tool takes no model: on the hosts checked, a built-in search agent started without one runs on a larger model.
+- **Search:** finds files and answers "where is X". It never edits. It is the smallest current model of the company that makes the lead, passed as the model when the search agent is started, or set in its own definition where the tool takes no model: on the hosts checked, a built-in search agent started without one runs on a larger model.
 
 No seat needs a model named in the record. Owner, 2026-12-16: "what is fable is not avaialble in open code then what ?" Then the lead is the strong model that login does offer, the record has no row that fits it, and the check below builds the pair from what is on offer.
 
@@ -17,10 +17,10 @@ No seat needs a model named in the record. Owner, 2026-12-16: "what is fable is 
 It is a few lookups, not a research project: the host's model list, the provider's price page, at most one board. Run them in a side context so the task's own context stays small. The lead makes the pick.
 
 1. **List what is on offer.** Read the host's own list: the model picker, the model names its delegation tool accepts, or the provider login. The list says what can be started. It clears no model.
-2. **The lead** is the strong model (The seats, above). Where the list also has the same maker's next model down, and that model is still above the worker, the row names both leads, the stronger one first. The main session is never switched.
+2. **The leads.** Look at the current-generation models of the company that makes the model you were started on, whichever of them you were started on. The strongest one on the list is the lead. Where the next one down costs less and is still above the worker (step 5), the row names both leads, the stronger one first. The main session is never switched.
 3. **Find the candidates:** the offered models that cost less than the lead. For each, read the provider's own description and price. If the network allows, read one independent board that reports cost.
 4. **Keep only those that clear the floor** below.
-5. **Pick the lowest cost per finished task.** Use the best evidence there is, in this order: a measured cost per solved task from a board that ran the candidates on one harness; on a subscription, the model that draws from the larger or separate usage pool; the list price.
+5. **Pick the lowest cost per finished task**, once among the models of the lead's own provider (the Worker column) and once among the rest (the other-provider column; none on offer: `none`). Use the best evidence there is, in this order: a measured cost per solved task from a board that ran the candidates on one harness; on a subscription, the model that draws from the larger or separate usage pool; the list price.
 6. **Write the row** for this host and the lead's provider in the record: the month, the models, how it was checked, and the sources with the date read. A model on another provider goes in the "another provider" column, never in the Worker column. Then use the row.
 7. **A lookup could not be done** (a site is blocked, there is no network): keep the row's models (no row yet: worker `none`), set the month, and write `not re-checked: <why>` in the last column. The check then does not run again on every task of the month.
 8. **No candidate clears the floor, or the host refuses the model:** the row says worker `none`. The lead does the work and says so once.
@@ -78,7 +78,7 @@ Only the owner changes the floor and these two tables.
 |---|---|---|
 | Claude Code | The subagent tool takes a model for each call (`fable`, `opus`, `sonnet`, `haiku`), also when it starts the built-in search agent. | No. |
 | Codex | `spawn_agent` takes `model` and `reasoning_effort`. The built-in roles `explorer` and `worker` run on the session's model unless a model is passed. | No, when the tool shows a `model` argument. Otherwise a role file that sets `model`, in the `agents` folder of the Codex home. |
-| OpenCode | The `subagent` tool takes an agent id, not a model. A subagent uses the model in its definition, otherwise the session's model. | Yes. One new subagent definition per seat used (worker, search, and the other lead where the row names two) in `~/.config/opencode/agents/pair-<seat>.md` with `mode: subagent` and `model: provider/model`. Without it every subagent runs on the lead's model, so there is no worker. |
+| OpenCode | The `subagent` tool takes an agent id, not a model. A subagent uses the model in its definition, otherwise the session's model. | Yes. One new subagent definition per seat used in `~/.config/opencode/agents/pair-<seat>.md` with `mode: subagent` and `model: provider/model`. The seats: `worker`, `search`, and where the row names two leads, `lead-strong` and `lead-cheaper` (a session never calls the one set to its own model). Without it every subagent runs on the session's model, so there is no worker. |
 | Cursor | A subagent definition has a `model` field: `inherit` (the default) or a model id. | Yes. From search summaries only. Cursor's forum has reports of subagents running on another model than the one set, so check the model shown in the usage view. |
 | Any other host | Look for a model argument on the delegation tool, a model setting per agent, or a way to start a second session on another model. A second session carries no permission-bypass flag and no wider sandbox than the lead's. | If there is none of these, one model does everything. Say so once (Model and effort, where the tool cannot pick a model). |
 
@@ -88,11 +88,11 @@ Only the owner changes the floor and these two tables.
 **A settings file is user-level, outside the repository, and an agent configuration file: ask-first, with the security pass (`rules-detail.md` → Agent configuration files).**
 
 - Show the owner the exact file and its content, and write it only on a yes. Never in an unattended run. Nothing tool-specific is written into a project repository.
-- The definition holds a description, the model, the subagent mode where the host has one, and one instruction: follow the brief and the repository's `AGENTS.md` (worker, other lead), or find and report, never edit (search). Nothing else: no hook, MCP server or provider key, and no tool list or permission except one that takes edit tools away from the search agent.
+- The definition holds a description, the model, the subagent mode where the host has one, and one instruction: follow the brief and the repository's `AGENTS.md` (worker, a lead), or find and report, never edit (search). The search agent's definition also denies edit tools and starting other agents, where the host's format can. Nothing else: no hook, MCP server or provider key, and no other tool list or permission.
 - It is a new agent with its own id, never an override of a built-in agent. An override would move every call of that built-in agent, reviews included, to the worker model.
 - One on another provider names that provider in its id, and its description says `sends whole files to <provider>; call only in a repository whose constitution lists <provider> under Worker providers`. The ask says that every repository on this machine can call it. The lead still calls it only where the provider check below passes.
-- Before a session's first delegation, look in the repository for an agent definition with the same id. A repository's definition replaces the user-level one on the hosts checked, so if one exists there is no worker and the report says so.
-- **When the record's worker changes,** the `model` line of that file is the only thing that changes: show the one-line change and ask. A worker on another provider gets a new agent with that provider in its id.
+- Before a session's first delegation, look in the repository for an agent definition with the same id. A repository's definition replaces the user-level one on the hosts checked, so if one exists that agent is not called, the session's own model does that seat's work, and the report says so.
+- **When a model in the record changes,** the `model` line of that seat's file is the only thing that changes: show the one-line change and ask. A worker on another provider gets a new agent with that provider in its id.
 
 ## A worker on another provider
 
