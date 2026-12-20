@@ -94,8 +94,8 @@ foreach ($plant in $libraryPlants) {
     if ($plant.Id -ne 'E7') { Assert-True "$($plant.Id) fixture exits 1" ($r.ExitCode -eq 1) "exit code $($r.ExitCode)" }
 }
 
-# E6 also covers the library-root registers (SHARED_LIBRARIES.md, STRUCTURE.md).
-foreach ($rootRegister in @('SHARED_LIBRARIES.md', 'STRUCTURE.md')) {
+# E6 also covers the library-root registers (SHARED_LIBRARIES.md, STRUCTURE.md) and the model-pair record.
+foreach ($rootRegister in @('SHARED_LIBRARIES.md', 'STRUCTURE.md', 'MODEL_PAIRS.md')) {
     $root = New-LibraryFixture ("lib-E6-" + $rootRegister)
     Write-Fixture $root $rootRegister ("# Register`n`nhidden" + $ZeroWidthSpace + "text`n")
     $r = Invoke-Lint $LintLibrary @('-LibraryRoot', $root)
