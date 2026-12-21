@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { gzipSync } from 'node:zlib'
 import { installDelegation, repoIdentity, workerTargets } from '../src/delegation.mjs'
-import { GO_LEAD, goCandidates, modelLabel } from '../src/go-policy.mjs'
+import { GO_LEAD, GO_PLAN, goCandidates, modelLabel } from '../src/go-policy.mjs'
 import { git } from '../src/worktree.mjs'
 
 const compatible = '@opencode/ai/providers/openai-compatible'
@@ -22,7 +22,7 @@ const catalog = [
   catalogItem('kimi-k3.1-pro'),
   catalogItem('glm-5.3'),
   catalogItem('deepseek-v4.1-flash', { transport: responses }),
-  catalogItem('minimax-m4'),
+  catalogItem('minimax-m4', { variants: ['high', 'xhigh', 'max'] }),
   catalogItem('deepseek-v4.1-flash-free', { free: true }),
   catalogItem('muse-ember-1.1-free', { free: true, transport: responses }),
   catalogItem('hy4-flash-free', { free: true, variants: ['none', 'high'] }),
@@ -31,12 +31,13 @@ const catalog = [
 
 test('Go selects the reviewed models, variants and separate author families', () => {
   const model = (seat, author = GO_LEAD) => modelLabel(goCandidates({ catalog, seat, author })[0]?.model)
-  assert.equal(modelLabel(GO_LEAD), 'opencode-go/kimi-k3.1-pro#max')
+  assert.equal(modelLabel(GO_LEAD), 'opencode-go/kimi-k3.1-pro#high')
+  assert.equal(modelLabel(GO_PLAN), 'opencode-go/kimi-k3.1-pro#max')
   assert.equal(model('standard'), 'opencode-go/glm-5.3#max')
   assert.equal(model('routine'), 'opencode-go/deepseek-v4.1-flash#high')
   assert.equal(model('routine-review'), 'opencode-go/deepseek-v4.1-flash#high')
-  assert.equal(model('routine-review', { id: 'deepseek-v4.1-flash' }), 'opencode-go/kimi-k3.1-pro#max')
-  assert.equal(model('review'), 'opencode-go/minimax-m4#max')
+  assert.equal(model('routine-review', { id: 'deepseek-v4.1-flash' }), 'opencode-go/kimi-k3.1-pro#high')
+  assert.equal(model('review'), 'opencode-go/minimax-m4#xhigh')
   assert.equal(model('review', { id: 'glm-5.3' }), 'opencode-go/kimi-k3.1-pro#max')
   assert.equal(goCandidates({ seat: 'critical', catalog }).length, 0)
 })

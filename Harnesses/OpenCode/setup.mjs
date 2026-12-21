@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout } from 'node:timers/promises'
 import jsonc from 'jsonc-parser'
 import { repoIdentity } from './src/delegation.mjs'
-import { GO_LEAD, modelLabel } from './src/go-policy.mjs'
+import { GO_LEAD, GO_PLAN, modelLabel } from './src/go-policy.mjs'
 import { managedServer, worktreeLaunchArgs } from './src/launcher.mjs'
 import { git, run, worktree } from './src/worktree.mjs'
 
@@ -99,7 +99,7 @@ async function compile(release, stateDirectory, existing, compactOutput, routing
     go = { freeSearch, allProjects: routing.allProjects }
     base.model = modelLabel(GO_LEAD)
     base.agents.build.model = base.model
-    base.agents.plan.model = base.model
+    base.agents.plan.model = modelLabel(GO_PLAN)
     base.agents['org-worker'] = {
       description: WORKER_DESCRIPTION,
       mode: 'subagent',
