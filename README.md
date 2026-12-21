@@ -4,11 +4,24 @@ A software team for your coding agent: 24 roles that take a task from idea to re
 
 ## Quick start
 
+### OpenCode on macOS
+
+Clone this library.
+
+```bash
+git clone https://github.com/maunikrghvndr/Agentic-Organization.git
+cd Agentic-Organization
+```
+
+Follow the [OpenCode setup guide](Harnesses/OpenCode/README.md) to install the harness, register your project checks, and open a worktree.
+
+### Other coding agents
+
 1. Copy [`AGENTS.md`](AGENTS.md) into the root of your repository.
 2. Open the repository in your coding agent and ask for what you want.
 3. Say yes when the agent asks to fetch this library. That happens once per machine.
 
-That is the whole setup. The agent picks the right role for each step and asks before anything risky.
+The agent picks the right role for each step and asks before anything risky.
 
 ## What to say
 

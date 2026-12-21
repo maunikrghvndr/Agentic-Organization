@@ -1,0 +1,24 @@
+{
+  "name": "agentic-organization-opencode",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "exports": {
+    ".": "./src/server.mjs",
+    "./tui": "./src/tui.mjs",
+    "./rpc": "./src/rpc.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "setup": "node setup.mjs"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.2.6",
+    "jsonc-parser": "3.3.1"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "tar": "8.1.10"
+  }
+}

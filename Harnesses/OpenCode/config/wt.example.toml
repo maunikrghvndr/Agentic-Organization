@@ -1,0 +1,11 @@
+# Copy into a participating project's .config/wt.toml and use its approved setup.
+# Hook commands are initially examples. Enable only the entries that project uses.
+
+# [pre-start]
+# dependencies = "npm ci"
+
+# [post-start]
+# dev = "./scripts/start-dev-for-worktree"
+
+# [post-remove]
+# cleanup = "./scripts/stop-dev-for-worktree"
