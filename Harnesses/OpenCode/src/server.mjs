@@ -1,7 +1,12 @@
 import { Plugin } from '@opencode/plugin'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { basename, join, relative, resolve } from 'node:path'
+import { installDelegation } from './delegation.mjs'
+import { GO_LEAD, GO_PROVIDER, modelLabel } from './go-policy.mjs'
+import { routeChildModel } from './model-routing.mjs'
+import { HarnessProblem, reportProblem } from './problem.mjs'
 import { Harness } from './rpc.mjs'
+import { taskUsage } from './task-usage.mjs'
 import { proofText, verifyWorktree } from './verify.mjs'
 import { displayText, fingerprint, git, redact, REVIEW_PATHS, run, within, workingDiff, worktree } from './worktree.mjs'
 
@@ -29,7 +34,9 @@ export default Plugin.define({
     const stateDirectory = ctx.options.stateDirectory
     const compactOutput = ctx.options.compactOutput !== false
     const readonlyPermissions = ctx.options.readonlyPermissions
+    const modelPairsPath = ctx.options.modelPairsPath
     const repositories = ctx.options.repositories ?? {}
+    const go = ctx.options.go
     if (typeof stateDirectory !== 'string' || !Array.isArray(readonlyPermissions)) {
       throw new Error('Install the harness with its state directory and read-only permission profile.')
     }
@@ -46,6 +53,16 @@ export default Plugin.define({
       return proof.revision === revision ? proof : { ...proof, status: 'stale' }
     }
 
+    const listModels = async session => (await ctx.model.list({
+      location: { directory: session.location.directory },
+    })).data
+    const usage = taskUsage({
+      ctx, locate, freshProof, listModels,
+      executing: id => delegation.running(id),
+    })
+    const delegation = await installDelegation({ ctx, locate, listModels, usage, readonlyPermissions, go,
+      verifying: root => active.has(root) })
+
     async function verify(sessionID, { signal, automatic = false } = {}) {
       const { session, root, common } = await locate(sessionID)
       if (session.parentID || session.agent && session.agent !== 'build') {
@@ -53,6 +70,7 @@ export default Plugin.define({
       }
       const checks = Object.hasOwn(repositories, common) ? repositories[common] : []
       if (!checks.length) return { status: 'unverified', text: 'This repository has no approved checks in config/projects.json.' }
+      if (delegation.writing(root)) return { status: 'running', text: 'Wait for the organization worker before verifying this worktree.' }
       if (automatic) {
         const previous = await freshProof(sessionID, root)
         if (previous && previous.status !== 'stale') return proofText(previous)
@@ -103,6 +121,30 @@ export default Plugin.define({
       return { text: redact(displayText(patch)) }
     }
 
+    async function delegate({ sessionID, brief, seat = 'search', files }, { signal } = {}) {
+      const { session } = await locate(sessionID)
+      const parent = session.model ?? (go ? GO_LEAD : undefined)
+      if (go && parent?.providerID === GO_PROVIDER) return delegation.dispatch({ sessionID, brief, seat, files, signal })
+      if (!['search', 'review'].includes(seat)) throw new HarnessProblem('This seat requires the approved OpenCode Go setup.')
+      if (session.parentID || !['build', 'plan', undefined].includes(session.agent)) {
+        throw new Error('Launch read-only children from a primary Build or Plan session.')
+      }
+      if (!brief.trim()) throw new Error('Enter a brief for the read-only child.')
+      const route = await routeChildModel({
+        filename: modelPairsPath, parent, seat, listModels: () => listModels(session),
+      })
+      const child = await ctx.session.create({
+        parentID: sessionID,
+        location: session.location,
+        agent: 'org-readonly',
+        permissions: readonlyPermissions,
+        model: route.model,
+        title: seat === 'review' ? 'Organization review' : 'Organization search',
+      })
+      await ctx.session.prompt({ sessionID: child.id, text: brief })
+      return { text: child.id, model: modelLabel(child.model ?? route.model), routing: route.reason }
+    }
+
     await ctx.rpc.register(Harness, {
       verify: ({ sessionID }, request) => verify(sessionID, { signal: request.signal }),
       async autoVerify({ sessionID, enabled }) {
@@ -114,15 +156,19 @@ export default Plugin.define({
         return { text: enabled ? 'Auto-verification enabled for this session.' : 'Auto-verification disabled for this session.' }
       },
       async status({ sessionID }) {
-        const { session, root } = await locate(sessionID)
+        const { session, root, common } = await locate(sessionID)
         const branch = (await git(root, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim()
         const report = proofText(await freshProof(sessionID, root))
         const children = await ctx.session.list({ parentID: sessionID, limit: 20 })
         const activity = children.data.map(child => `${child.title ?? child.id} (${child.outcome ?? 'active'})`).join(', ')
+        const task = await usage.status(sessionID)
+        const routing = await ctx.storage.get(`routing/${sessionID}`)
+        const pool = await delegation.searchPool({ session, common }).catch(() => undefined)
         return {
           status: active.has(root) ? 'running' : report.status,
           text: [session.title ?? sessionID, `${basename(root)} · ${branch}`, activity && `Children: ${activity}`,
-            `Auto-verification: ${auto.has(sessionID) ? 'on' : 'off'}`, report.text].filter(Boolean).join('\n'),
+            routing && `Last route: ${routing}`, pool, `Auto-verification: ${auto.has(sessionID) ? 'on' : 'off'}`,
+            report.text, task].filter(Boolean).join('\n'),
         }
       },
       async files({ sessionID }) {
@@ -147,28 +193,34 @@ export default Plugin.define({
           pr.mergeStateStatus, ...checks].filter(Boolean).join('\n')) }
       },
       review,
-      async delegate({ sessionID, brief }) {
-        const { session } = await locate(sessionID)
-        if (session.parentID || !['build', 'plan', undefined].includes(session.agent)) {
-          throw new Error('Launch read-only children from a primary Build or Plan session.')
-        }
-        if (!brief.trim()) throw new Error('Enter a brief for the read-only child.')
-        const child = await ctx.session.create({
-          parentID: sessionID,
-          location: session.location,
-          agent: 'org-readonly',
-          permissions: readonlyPermissions,
-          model: session.model,
-          title: 'Organization read-only task',
-        })
-        await ctx.session.prompt({ sessionID: child.id, text: brief })
-        return { text: child.id }
-      },
+      delegate: reportProblem(delegate),
+      taskStart: reportProblem(usage.start),
+      taskComplete: reportProblem(usage.complete),
       async parent({ sessionID }) {
         const { session } = await locate(sessionID)
         return { text: session.fork?.sessionID ?? session.parentID ?? '' }
       },
     })
+
+    if (go) await ctx.tool.transform(editor => editor.add({
+      name: 'org_delegate',
+      description: 'Use a fresh organization child on OpenCode Go. Search is read-only. Send routine-review a frozen diff and acceptance criteria. Use routine or standard only for an approved cheaper phase with named tracked files. Keep critical work in Build.',
+      options: { codemode: false },
+      input: {
+        type: 'object',
+        properties: {
+          brief: { type: 'string', maxLength: 70000 },
+          seat: { type: 'string', enum: ['search', 'routine-review', 'standard', 'routine'] },
+          files: { type: 'array', items: { type: 'string', maxLength: 500 }, maxItems: 8 },
+        },
+        required: ['brief', 'seat'],
+        additionalProperties: false,
+      },
+      async execute({ brief, seat, files }, { sessionID, signal }) {
+        const result = await delegation.dispatch({ sessionID, brief, seat, files, signal })
+        return { content: [result.text, result.routing, result.result].filter(Boolean).join('\n') }
+      },
+    }))
 
     await ctx.tool.hook('execute.after', async event => {
       if (event.status !== 'completed' || !FILE_TOOLS.has(event.tool) && !SHELL_TOOLS.has(event.tool)) return

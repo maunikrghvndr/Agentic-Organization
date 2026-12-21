@@ -10,7 +10,7 @@ const input = (properties = {}) => ({
 })
 const output = {
   type: 'object',
-  properties: { text, status: text },
+  properties: { text, status: text, model: text, routing: text, result: text },
   required: ['text'],
   additionalProperties: false,
 }
@@ -25,7 +25,19 @@ export const Harness = Rpc.define({
     files: { input: input(), output },
     diff: { input: input(), output },
     github: { input: input(), output },
-    delegate: { input: input({ brief: { type: 'string', maxLength: 70000 } }), output },
+    delegate: {
+      input: {
+        ...input({
+          brief: { type: 'string', maxLength: 70000 },
+          seat: { type: 'string', enum: ['search', 'review', 'routine-review', 'standard', 'routine'] },
+          files: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 500 } },
+        }),
+        required: ['sessionID', 'brief'],
+      },
+      output,
+    },
+    taskStart: { input: input({ label: { type: 'string', maxLength: 160 } }), output },
+    taskComplete: { input: input(), output },
     review: { input: input({
       scope: { type: 'string', enum: ['worktree', 'range', 'pr'] },
       ref: { type: 'string', maxLength: 500 },
