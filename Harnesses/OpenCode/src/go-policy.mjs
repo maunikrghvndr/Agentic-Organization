@@ -12,8 +12,9 @@ const route = (providerID, id, variant, transport = COMPATIBLE) => ({
   billing: providerID === GO ? 'go' : 'free',
 })
 
-const lead = route(GO, 'kimi-k3.1-pro', 'max')
-const reviewer = route(GO, 'minimax-m4', 'max')
+const lead = route(GO, 'kimi-k3.1-pro', 'high')
+const deepLead = route(GO, lead.model.id, 'max')
+const reviewer = route(GO, 'minimax-m4', 'xhigh')
 const standard = route(GO, 'glm-5.3', 'max')
 const routine = route(GO, 'deepseek-v4.1-flash', 'high', RESPONSES)
 const freeSearch = [
@@ -25,6 +26,7 @@ const freeSearch = [
 
 export const WORK_SEATS = ['standard', 'routine']
 export const GO_LEAD = lead.model
+export const GO_PLAN = deepLead.model
 export const GO_PROVIDER = GO
 export const GO_BASE = GO_URL
 export const ROUTE_TIMEOUT_MS = 2 * 60 * 1000
@@ -61,7 +63,7 @@ export function goCandidates({ seat, author, free, catalog }) {
   let candidates
   switch (seat) {
     case 'search': candidates = [...(free ? freeSearch : []), routine]; break
-    case 'review': candidates = [lead, reviewer].filter(model => !sameFamily(author, model)).slice(0, 1); break
+    case 'review': candidates = [deepLead, reviewer].filter(model => !sameFamily(author, model)).slice(0, 1); break
     case 'routine-review': candidates = [routine, lead].filter(model => !sameFamily(author, model)).slice(0, 1); break
     case 'standard': candidates = [standard]; break
     case 'routine': candidates = [routine]; break
