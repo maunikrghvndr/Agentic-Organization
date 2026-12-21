@@ -16,7 +16,7 @@ npm run setup -- install
 
 The installer checks the candidate in a separate OpenCode profile, copies a versioned local plugin release into the user's OpenCode config directory, backs up the live files, and reloads OpenCode after promotion. It merges the harness into `opencode.jsonc` and leaves credentials and provider settings in the existing OpenCode configuration. Use `npm run setup -- rollback` to restore the last backup while the current config still matches the installed version.
 
-To enable the Go policy, install with `npm run setup -- install --go` and start a fresh Build session. The Go profile sets the default Build and Plan model to `opencode-go/kimi-k3.1-pro#max`. Keep **Use balance** off in your [OpenCode Go workspace](https://opencode.ai/docs/console/go#usage-beyond-limits) to prevent the provider itself from spending cash on usage beyond your allowance.
+To enable the Go policy, install with `npm run setup -- install --go` and start a fresh session. Build defaults to `opencode-go/kimi-k3.1-pro#high`, and Plan defaults to `opencode-go/kimi-k3.1-pro#max`. An explicit session model selection takes precedence. Keep **Use balance** off in your [OpenCode Go workspace](https://opencode.ai/docs/console/go#usage-beyond-limits) to prevent the provider itself from spending cash on usage beyond your allowance.
 
 The published plugins are `@tarquinen/opencode-dcp@3.2.2` for manual context pruning and `opencode-subagents-control@0.1.0` for direct input into child sessions. The local server and TUI use OpenCode's V2 plugin API and communicate over plugin RPC.
 
@@ -88,12 +88,15 @@ Without the opt-in Go profile, search and review use the current [`MODEL_PAIRS.m
 
 | Work | Route |
 |---|---|
-| Planning, architecture, debugging, security decisions, and other critical work | Kimi K3.1 Pro at Max effort |
-| Standard approved implementation phase | GLM-5.3 at Max effort |
+| Everyday Build and orchestration | Kimi K3.1 Pro at High effort |
+| Plan, architecture, difficult debugging, and critical decisions | Kimi K3.1 Pro at Max effort |
+| Standard approved implementation with substantial changes | GLM-5.3 at Max effort |
 | Routine approved implementation phase | DeepSeek V4.1 Flash at High effort |
-| Routine review | DeepSeek V4.1 Flash at High effort, or Kimi at Max when DeepSeek authored the current patch |
-| Strong `/review` | Kimi at Max effort, or MiniMax M4 at Max when Kimi authored the current patch |
+| Routine review | DeepSeek V4.1 Flash at High effort, or Kimi at High when DeepSeek authored the current patch |
+| Strong `/review` | Kimi at Max effort, or MiniMax M4 at XHigh when Kimi authored the current patch |
 | Private search | DeepSeek V4.1 Flash at High effort on Go |
+
+For difficult work in a Build session, select the Max variant in OpenCode's model picker.
 
 The Go parent can call `org_delegate` to use the search, routine review or worker seats. It gets the isolated child's result and model route. Workers edit sequentially in the shared worktree. A worker error ends the phase for the parent to inspect. Review and search remain read-only. Start a new scoped child for follow-up work on these Go routes.
 

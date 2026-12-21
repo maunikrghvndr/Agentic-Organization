@@ -1,4 +1,4 @@
-# Library lint on every push and pull request. Zero agent tokens: this only runs the two PowerShell lints and the library's own tests.
+# Run the library checks and the macOS OpenCode harness tests on pushes and pull requests.
 # This file is agent configuration (reviewed as code; security pass before merge). Keep permissions read-only.
 name: lint-library
 
@@ -40,6 +40,10 @@ jobs:
         run: |
           node --test Scripts/validate-release-audit.test.mjs
           node --test "Skills/*.test.mjs"
+      - name: OpenCode harness tests
+        if: matrix.os == 'macos-latest'
+        working-directory: Harnesses/OpenCode
+        run: npm test
       - name: No fetched skill content is committed
         shell: bash
         run: test -z "$(git ls-files Skills/installed)"
