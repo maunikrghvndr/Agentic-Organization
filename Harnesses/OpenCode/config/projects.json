@@ -1,0 +1,6 @@
+{
+  "libraryChecks": [
+    ["node", "--test", "Scripts/validate-release-audit.test.mjs", "Skills/*.test.mjs"]
+  ],
+  "repositories": {}
+}
