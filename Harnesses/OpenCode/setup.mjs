@@ -3,10 +3,12 @@ import { spawnSync } from 'node:child_process'
 import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout } from 'node:timers/promises'
 import jsonc from 'jsonc-parser'
+import { repoIdentity } from './src/delegation.mjs'
+import { GO_LEAD, modelLabel } from './src/go-policy.mjs'
 import { managedServer, worktreeLaunchArgs } from './src/launcher.mjs'
 import { git, run, worktree } from './src/worktree.mjs'
 
@@ -18,6 +20,7 @@ const journal = join(managed, 'current.json')
 const files = ['opencode.jsonc', 'dcp.jsonc']
 const pluginIDs = ['opencode-dcp', 'subagents-control', 'agentic-organization']
 const OPENCODE_VERSION = '2.2.6'
+const WORKER_DESCRIPTION = 'Single writer for a bounded Agentic Organization phase'
 const ACTIVATION_ATTEMPTS = 60
 const ACTIVATION_DELAY_MS = 1000
 
@@ -68,7 +71,7 @@ async function atomic(path, source) {
   }
 }
 
-async function compile(release, stateDirectory, existing, compactOutput) {
+async function compile(release, stateDirectory, existing, compactOutput, routing) {
   const base = await readJSON(join(root, 'config/opencode.json'))
   const projects = await readJSON(join(root, 'config/projects.json'))
   const canonicalLibrary = await realpath(library)
@@ -85,8 +88,28 @@ async function compile(release, stateDirectory, existing, compactOutput) {
   const external = { action: 'external_directory', resource: `${canonicalLibrary}/*`, effect: 'allow' }
   base.permissions.push(external, { action: 'edit', resource: external.resource, effect: 'ask' })
   base.agents['org-readonly'].permissions.push(external)
+  let go
+  if (routing.enabled) {
+    const freeSearch = Object.create(null)
+    for (const directory of routing.freeSearch) {
+      const { common } = await worktree(directory)
+      if (!Object.hasOwn(repositories, common)) throw new Error('Free search requires an explicitly registered project.')
+      freeSearch[common] = await repoIdentity(common)
+    }
+    go = { freeSearch, allProjects: routing.allProjects }
+    base.model = modelLabel(GO_LEAD)
+    base.agents.build.model = base.model
+    base.agents.plan.model = base.model
+    base.agents['org-worker'] = {
+      description: WORKER_DESCRIPTION,
+      mode: 'subagent',
+      permissions: base.agents['org-readonly'].permissions,
+    }
+  }
   base.plugins.push({ package: release, options: {
     stateDirectory, repositories, compactOutput, readonlyPermissions: base.agents['org-readonly'].permissions,
+    modelPairsPath: join(canonicalLibrary, 'MODEL_PAIRS.md'),
+    ...(go ? { go } : {}),
   } })
 
   const current = parse(existing[0] ?? '{}', 'OpenCode user config')
@@ -97,6 +120,7 @@ async function compile(release, stateDirectory, existing, compactOutput) {
       && !pluginBase.some(wanted => packageName(wanted) === packageName(ref))
   })
   const agents = { ...current.agents }
+  if (!go && agents['org-worker']?.description === WORKER_DESCRIPTION) delete agents['org-worker']
   for (const [name, agent] of Object.entries(base.agents)) {
     agents[name] = {
       ...agents[name],
@@ -110,6 +134,7 @@ async function compile(release, stateDirectory, existing, compactOutput) {
     plugins: [...previous, ...base.plugins],
     permissions: unique([...(current.permissions ?? []), ...base.permissions]),
     agents,
+    ...(go ? { model: base.model } : {}),
   })
   const dcpBase = await readJSON(join(root, 'config/dcp.json'))
   const dcp = parse(existing[1] ?? '{}', 'DCP config')
@@ -202,7 +227,23 @@ async function validate(staged, release, binary = 'opencode') {
   }
 }
 
-async function install() {
+function routingOptions(args) {
+  const enabled = args[0] === '--go'
+  const freeSearch = []
+  let allProjects = false
+  for (let index = enabled ? 1 : 0; index < args.length; index++) {
+    if (enabled && args[index] === '--free-search-all') {
+      allProjects = true
+    } else if (enabled && args[index] === '--free-search' && args[index + 1] && isAbsolute(args[index + 1])) {
+      freeSearch.push(args[++index])
+    } else {
+      throw new Error('Usage: npm run setup -- install [--go [--free-search-all] [--free-search /absolute/registered/repository]...]')
+    }
+  }
+  return { enabled, freeSearch, allProjects }
+}
+
+async function install(routing) {
   const installed = await run('opencode', ['--version'], root)
   if (!installed.stdout.trim().endsWith(`v${OPENCODE_VERSION}`)) {
     throw new Error(`This harness targets OpenCode ${OPENCODE_VERSION}. Revalidate the pins before changing versions.`)
@@ -217,7 +258,7 @@ async function install() {
   await run('npm', ['ci', '--ignore-scripts', '--legacy-peer-deps', '--omit=dev'], release)
   const previousPlugins = await plugins(root)
   const hasOutputHook = previousPlugins.some(plugin => plugin.id === 'code-harness' && plugin.state.status === 'active')
-  const candidate = await compile(release, stateDirectory, existing, !hasOutputHook)
+  const candidate = await compile(release, stateDirectory, existing, !hasOutputHook, routing)
   await validate(candidate.staged, release)
   if (process.env.AGENTIC_OPENCODE_SERVER_BINARY) {
     await validate(candidate.staged, release, process.env.AGENTIC_OPENCODE_SERVER_BINARY)
@@ -305,7 +346,7 @@ try {
     const lock = join(managed, 'install-lock')
     await mkdir(lock)
     try {
-      await (command === 'install' ? install() : rollback())
+      await (command === 'install' ? install(routingOptions(args)) : rollback())
     } finally {
       await rmdir(lock)
     }
